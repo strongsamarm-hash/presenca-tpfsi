@@ -1,6 +1,8 @@
 "use strict";
-const VERSAO="7.1.1",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
+const VERSAO="7.2.0",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
 const ST={P:"Presente",A:"Ausente",J:"Justificado",F:"Férias"},S1={P:"presente",A:"ausente",J:"justificado",F:"em férias",x:"sem marcação"},SN={P:"presentes",A:"ausentes",J:"justificados",F:"em férias",x:"sem marcação"},qt=(c,k)=>c[k]+" "+(c[k]==1?S1:SN)[k],PL={P:"presentes",A:"ausentes",J:"justif.",F:"férias"};
+// Empresas oferecidas ao adicionar visitante. As digitadas em "Outra" entram na lista depois de usadas.
+const EMPRESAS=["Termac","Constec","Higienizadora","CMPC","Montisol","Aclima","Veolia","Pillar","Iluminar","Mansev"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),br=s=>s.split("-").reverse().join("/");
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -59,11 +61,13 @@ v.innerHTML=(f.ed?`<div class="bx ed"><b>Editando a reunião de ${br(f.data)}</b
 ${gente().length>8?`<input type="search" id="q" placeholder="Buscar nome ou área" aria-label="Buscar nome ou área" value="${esc(q)}" style="margin-bottom:8px">`:""}
 <div id="lista"></div>
 <h2>Visitantes</h2><div id="visit"></div>
-<div class="g2"><input id="vn" placeholder="Nome" aria-label="Nome do visitante" autocomplete="off"><input id="va" placeholder="Empresa" aria-label="Empresa do visitante" autocomplete="off"></div><div class="row"><button data-act="addv">Adicionar visitante</button></div>
+<div class="g2"><input id="vn" placeholder="Nome" aria-label="Nome do visitante" autocomplete="off"><select id="va" aria-label="Empresa do visitante">${opEmpresas()}</select></div><input id="vo" placeholder="Nome da empresa" aria-label="Nome da outra empresa" autocomplete="off" style="margin-top:8px" hidden><div class="row"><button data-act="addv">Adicionar visitante</button></div>
 <h2>Registro da reunião</h2><label>Assuntos tratados<textarea id="ass" placeholder="Principais tópicos e orientações">${esc(f.ass)}</textarea></label><label style="margin-top:10px">Observações<textarea id="obs" placeholder="Opcional">${esc(f.obs)}</textarea></label>
 <div class="fim"><button class="pri" data-act="salvar">${f.ed?"Salvar alterações":"Salvar reunião"}</button><button class="lar" data-act="pdf">Gerar PDF</button><button data-act="limpar">Limpar ficha</button></div>
 <p class="n">O preenchimento fica guardado mesmo se o app fechar. A reunião só entra no histórico quando você toca em salvar.</p>`;lista()}
 const cartao=p=>{const x=db.ficha.m[p.id]||{};return`<div class="p m" data-id="${esc(p.id)}"><div class="q">${foto(p)}<div><b>${esc(p.n)}</b><small>${esc(p.a)}</small></div></div>${botoes(x.s)}${x.s=="J"?`<input data-j placeholder="Motivo da justificativa" aria-label="Motivo da justificativa de ${esc(p.n)}" value="${esc(x.j)}">`:""}</div>`};
+function empresas(){const l=[...EMPRESAS];for(const x of[...db.reun,db.ficha].flatMap(r=>r.vis))if(x.a&&!l.some(e=>norm(e)==norm(x.a)))l.push(x.a);return l}
+const opEmpresas=()=>'<option value="">Empresa</option>'+empresas().map(e=>`<option>${esc(e)}</option>`).join("")+'<option value="+">Outra</option>';
 function lista(){const f=db.ficha,l=gente().filter(p=>(!q||norm(p.n+" "+p.a).includes(norm(q)))&&(!pend||pend.has(p.id)));
 $("#lista").innerHTML=l.map(cartao).join("")||`<p class="n">${pend&&!q?"Ninguém pendente. Todos foram marcados.":"Nenhum nome encontrado."}</p>`;
 $("#visit").innerHTML=f.vis.map((x,i)=>`<div class="p m" data-v="${i}"><div class="q">${foto(x)}<div><b>${esc(x.n)}</b><small>${esc(x.a||"Visitante")}</small></div><button class="x" data-act="delv" aria-label="Remover ${esc(x.n)}">✕</button></div>${botoes(x.s,"PAJ")}</div>`).join("");totais()}
@@ -158,7 +162,8 @@ fotop(b){const p=db.team.find(x=>x.id==b.closest("[data-id]").dataset.id),t=foto
 semfoto(){for(const k of["f","o","z","x","y"])delete fotoDe[k];$("#dlg").close();fotoDe.volta()},
 todos(){const f=db.ficha,l=gente().filter(p=>!f.m[p.id]);if(!l.length)return toast("Todos já estão marcados");const v=desfaz();l.forEach(p=>f.m[p.id]={s:"P"});save();lista();toast(`${l.length} ${l.length==1?"marcado como presente":"marcados como presentes"}`,v)},
 pend(){pend=pend?null:new Set(gente().filter(p=>!db.ficha.m[p.id]).map(p=>p.id));lista()},
-addv(){const n=$("#vn").value.trim(),a=$("#va").value.trim();if(!n){toast("Informe o nome do visitante");return $("#vn").focus()}db.ficha.vis.push({n,a,s:"P"});save();$("#vn").value=$("#va").value="";lista();$("#vn").focus()},
+addv(){const n=$("#vn").value.trim(),e=$("#va"),o=$("#vo");let a=e.value;if(!n){toast("Informe o nome do visitante");return $("#vn").focus()}if(a=="+"){a=o.value.trim();if(!a){toast("Informe o nome da empresa");return o.focus()}a=empresas().find(x=>norm(x)==norm(a))||a}
+db.ficha.vis.push({n,a,s:"P"});save();$("#vn").value=o.value="";o.hidden=true;e.innerHTML=opEmpresas();lista();$("#vn").focus()},
 delv(b){const v=desfaz();db.ficha.vis.splice(+b.closest("[data-v]").dataset.v,1);save();lista();toast("Visitante removido",v)},
 salvar:()=>salvar(),
 limpar(){const v=desfaz();if(db.ficha.ed)return dialogo("Cancelar a edição?","<p>A reunião continua no histórico como estava antes.</p>",[["Cancelar edição",()=>ACT.cancela(),"pri"],["Continuar editando"]]);db.ficha=nova();pend=null;q="";save();render();scrollTo(0,0);toast("Ficha limpa",v)},
@@ -181,11 +186,12 @@ else if(t.id=="q"){q=t.value;lista()}else if(t.id=="hq"){hq=t.value;hist()}
 else if("j"in t.dataset){db.ficha.m[t.closest("[data-id]").dataset.id].j=t.value;save()}});
 document.addEventListener("change",async e=>{const t=e.target;
 if(t.id=="data"){if(t.value){db.ficha.data=t.value;save()}else t.value=db.ficha.data}
+if(t.id=="va"){const o=$("#vo");o.hidden=t.value!="+";if(!o.hidden)o.focus()}
 if(t.id=="hora"){db.ficha.hora=t.value;save()}
 if(t.id=="per"){per=t.value;render()}
 if(t.id=="foto"&&t.files[0]){try{await ajustar(await reduz(t.files[0]))}catch(x){toast("Não foi possível ler essa imagem")}t.value=""}
 if(t.id=="file"&&t.files[0]){try{const j=JSON.parse((await t.files[0].text()).replace(/^\ufeff/,""));if(typeof j?.equipe=="string")juntaEquipe(j.equipe);else{if(!valido(j))throw 0;previa(j,"Importar backup")}}catch(x){toast("Este arquivo não é um backup deste app")}t.value=""}});
-document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.id=="vn"||e.target.id=="va")){e.preventDefault();ACT.addv()}});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.id=="vn"||e.target.id=="vo")){e.preventDefault();ACT.addv()}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(tdb)grava()}else if(db.ficha&&!db.ficha.ed&&!tocada(db.ficha)&&db.ficha.data<iso(new Date())){db.ficha.data=iso(new Date());save();if(tab=="reu")render()}});
 window.addEventListener("storage",e=>{if(e.key==KEY&&e.newValue)try{const j=JSON.parse(e.newValue);if(valido(j)){clearTimeout(tdb);tdb=0;db=arruma(j);render()}}catch(x){}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalar=e;if(tab=="bkp"||!db.team.length)render()});
