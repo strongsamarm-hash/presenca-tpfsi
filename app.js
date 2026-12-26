@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO="7.3.0",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
+const VERSAO="7.4.0",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
 const ST={P:"Presente",A:"Ausente",J:"Justificado",F:"Férias"},S1={P:"presente",A:"ausente",J:"justificado",F:"em férias",x:"sem marcação"},SN={P:"presentes",A:"ausentes",J:"justificados",F:"em férias",x:"sem marcação"},qt=(c,k)=>c[k]+" "+(c[k]==1?S1:SN)[k],PL={P:"presentes",A:"ausentes",J:"justif.",F:"férias"};
 // Empresas oferecidas ao adicionar visitante. As digitadas em "Outra" entram na lista depois de usadas.
 const EMPRESAS=["Termac","Constec","Higienizadora","CMPC","Montisol","Arclima","Veolia","Pillar","Iluminar","Mansev"];
@@ -53,7 +53,7 @@ function ir(t){$("#msg").style.display="none";tab=t;pend=null;render();scrollTo(
 
 function telaReuniao(v){const f=db.ficha;
 if(!db.team.length&&!f.ed){v.innerHTML=`<div class="bx"><h2>Comece pela equipe</h2><p>Cadastre quem participa da reunião de FSI, ou traga tudo de um backup.</p><div class="row"><button class="pri" data-act="varios">Cadastrar equipe</button><button data-act="imp">Importar backup</button></div></div>`+boxInstalar();return}
-v.innerHTML=(f.ed?`<div class="bx ed"><b>Editando a reunião de ${br(f.data)}</b><div class="row"><button data-act="cancela">Cancelar edição</button></div></div>`:"")+
+v.innerHTML=`<div class="topo"><button class="pri" data-act="salvar">${f.ed?"Salvar alterações":"Salvar reunião"}</button><button class="lar" data-act="pdf">Gerar PDF</button></div>`+(f.ed?`<div class="bx ed"><b>Editando a reunião de ${br(f.data)}</b><div class="row"><button data-act="cancela">Cancelar edição</button></div></div>`:"")+
 `<div class="g2"><label>Data<input type="date" id="data" value="${esc(f.data)}"></label><label>Horário<input type="time" id="hora" value="${esc(f.hora)}"></label><label>Local<input id="local" list="ll" value="${esc(f.local)}" placeholder="Sala ou área" autocomplete="off"></label><label>Responsável<input id="resp" list="lr" value="${esc(f.resp)}" placeholder="Quem conduz" autocomplete="off"></label></div>
 <datalist id="ll">${[...new Set(db.reun.map(r=>r.local).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}</datalist><datalist id="lr">${db.team.map(p=>`<option value="${esc(p.n)}">`).join("")}</datalist>
 <div class="stats" id="stats"></div>
@@ -63,7 +63,7 @@ ${gente().length>8?`<input type="search" id="q" placeholder="Buscar nome ou áre
 <h2>Visitantes</h2><div id="visit"></div>
 <div class="g2"><input id="vn" placeholder="Nome" aria-label="Nome do visitante" autocomplete="off"><select id="va" aria-label="Empresa do visitante">${opEmpresas()}</select></div><input id="vo" placeholder="Nome da empresa" aria-label="Nome da outra empresa" autocomplete="off" style="margin-top:8px" hidden><div class="row"><button data-act="addv">Adicionar visitante</button></div>
 <h2>Registro da reunião</h2><label>Assuntos tratados<textarea id="ass" placeholder="Principais tópicos e orientações">${esc(f.ass)}</textarea></label><label style="margin-top:10px">Observações<textarea id="obs" placeholder="Opcional">${esc(f.obs)}</textarea></label>
-<div class="fim"><button class="pri" data-act="salvar">${f.ed?"Salvar alterações":"Salvar reunião"}</button><button class="lar" data-act="pdf">Gerar PDF</button><button data-act="limpar">Limpar ficha</button></div>
+<div class="fim"><button data-act="limpar">Limpar ficha</button></div>
 <p class="n">O preenchimento fica guardado mesmo se o app fechar. A reunião só entra no histórico quando você toca em salvar.</p>`;lista()}
 const cartao=p=>{const x=db.ficha.m[p.id]||{};return`<div class="p m" data-id="${esc(p.id)}"><div class="q">${foto(p)}<div><b>${esc(p.n)}</b><small>${esc(p.a)}</small></div></div>${botoes(x.s)}${x.s=="J"?`<input data-j placeholder="Motivo da justificativa" aria-label="Motivo da justificativa de ${esc(p.n)}" value="${esc(x.j)}">`:""}</div>`};
 function empresas(){const l=[...EMPRESAS];for(const x of[...db.reun,db.ficha].flatMap(r=>r.vis))if(x.a&&!l.some(e=>norm(e)==norm(x.a)))l.push(x.a);return l}
@@ -76,7 +76,7 @@ function totais(){const c=conta(gente().map(p=>({s:db.ficha.m[p.id]?.s})));$("#s
 function fecha(f){return{id:f.id,data:f.data,hora:f.hora,local:f.local.trim(),resp:f.resp.trim(),ass:f.ass.trim(),obs:f.obs.trim(),p:gente(f).map(({id,n,a})=>({id,n,a:a||"",...(f.m[id]||{})})),vis:copia(f.vis)}}
 function salvar(ok){const f=db.ficha;if(!f.data)return toast("Informe a data da reunião");
 const falta=gente().filter(p=>!f.m[p.id]).length,outra=db.reun.find(r=>r.data==f.data&&r.id!=f.id);
-if(!ok&&falta)return dialogo(falta==1?"Falta marcar 1 pessoa":`Falta marcar ${falta} pessoas`,"<p>Quem ficar sem marcação não entra no cálculo de presença.</p>",[["Ver pendentes",()=>{pend=new Set(gente().filter(p=>!f.m[p.id]).map(p=>p.id));q="";render();$("#stats").scrollIntoView()},"pri"],["Salvar assim mesmo",()=>salvar("p")],["Voltar"]]);
+if(!ok&&falta)return dialogo(falta==1?"Falta marcar 1 pessoa":`Falta marcar ${falta} pessoas`,"<p>Quem ficar sem marcação não entra no cálculo de presença.</p>",[["Ver pendentes",()=>{pend=new Set(gente().filter(p=>!f.m[p.id]).map(p=>p.id));q="";render();$("#bpend").scrollIntoView()},"pri"],["Salvar assim mesmo",()=>salvar("p")],["Voltar"]]);
 if(ok!="tudo"&&outra)return dialogo("Já existe reunião nesta data",`<p>Há uma reunião salva em ${br(f.data)}${outra.hora?" às "+esc(outra.hora):""}. Se esta for outra reunião do mesmo dia, salve como nova.</p>`,[["Salvar como nova",()=>salvar("tudo"),"pri"],["Voltar"]]);
 const r=fecha(f),i=db.reun.findIndex(x=>x.id==f.id),volta=desfaz();if(i<0)db.reun.push(r);else db.reun[i]=r;gmeta({ult:{local:r.local,resp:r.resp}});db.ficha=null;q="";save();ir("his");toast(i<0?"Reunião salva":"Alterações salvas",()=>{volta();ir("reu")})}
 function abrir(id){const r=db.reun.find(x=>x.id==id);if(!r)return;const vai=()=>{const m={};r.p.forEach(p=>{if(p.s)m[p.id]={s:p.s,...(p.j?{j:p.j}:{})}});db.ficha={...copia(r),m,ed:true};delete db.ficha.p;q="";save();ir("reu")};
