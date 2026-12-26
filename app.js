@@ -1,8 +1,8 @@
 "use strict";
-const VERSAO="7.2.0",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
+const VERSAO="7.2.1",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
 const ST={P:"Presente",A:"Ausente",J:"Justificado",F:"Férias"},S1={P:"presente",A:"ausente",J:"justificado",F:"em férias",x:"sem marcação"},SN={P:"presentes",A:"ausentes",J:"justificados",F:"em férias",x:"sem marcação"},qt=(c,k)=>c[k]+" "+(c[k]==1?S1:SN)[k],PL={P:"presentes",A:"ausentes",J:"justif.",F:"férias"};
 // Empresas oferecidas ao adicionar visitante. As digitadas em "Outra" entram na lista depois de usadas.
-const EMPRESAS=["Termac","Constec","Higienizadora","CMPC","Montisol","Aclima","Veolia","Pillar","Iluminar","Mansev"];
+const EMPRESAS=["Termac","Constec","Higienizadora","CMPC","Montisol","Arclima","Veolia","Pillar","Iluminar","Mansev"];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),br=s=>s.split("-").reverse().join("/");
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -153,7 +153,9 @@ function previa(j,tit){cand=j;const d=x=>`${x.team.length} pessoas, ${x.reun.len
 function junta(a,b){const r=copia(a),mapa={};b.team.forEach(p=>{const i=r.team.find(x=>x.id==p.id)||r.team.find(x=>norm(x.n)==norm(p.n)&&norm(x.a)==norm(p.a));if(i){mapa[p.id]=i.id;if(!i.f&&p.f)for(const k of["f","o","z","x","y"])i[k]=p[k]}else r.team.push(p)});b.reun.forEach(x=>{if(r.reun.some(y=>y.id==x.id))return;x=copia(x);x.p.forEach(p=>p.id=mapa[p.id]||p.id);r.reun.push(x)});return r}
 async function aplica(j2){const volta=desfaz(),t=new Date();if(db.team.length||db.reun.length)try{await guarda(iso(t)+" "+t.toTimeString().slice(0,8),JSON.stringify(db))}catch(e){}
 db=j2?junta(db,cand):copia(cand);arruma(db);cand=null;save();ir("reu");toast(j2?"Dados juntados":"Backup importado",volta)}
-function arruma(d){d.v=1;d.ficha=d.ficha||null;if(!(d.av in TAM))d.av="M";d.team.forEach(p=>{p.a=p.a||"";p.f=p.f||"";for(const k of["z","x","y"])if(!Number.isFinite(p[k]))delete p[k]});for(const r of[...d.reun,...(d.ficha?[d.ficha]:[])])for(const k of["hora","local","resp","ass","obs"])r[k]=r[k]||"";return d}
+function arruma(d){d.v=1;d.ficha=d.ficha||null;if(!(d.av in TAM))d.av="M";d.team.forEach(p=>{p.a=p.a||"";p.f=p.f||"";for(const k of["z","x","y"])if(!Number.isFinite(p[k]))delete p[k]});for(const r of[...d.reun,...(d.ficha?[d.ficha]:[])])for(const k of["hora","local","resp","ass","obs"])r[k]=r[k]||"";
+// A 7.2.0 oferecia "Aclima", com erro de grafia.
+for(const r of[...d.reun,...(d.ficha?[d.ficha]:[])])for(const x of r.vis)if(x.a=="Aclima")x.a="Arclima";return d}
 
 const ACT={
 varios,addp:()=>pessoa(),imp:()=>$("#file").click(),env:enviar,bkp:baixar,csv,
