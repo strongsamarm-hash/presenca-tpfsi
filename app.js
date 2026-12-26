@@ -1,5 +1,5 @@
 "use strict";
-const VERSAO="7.1.0",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
+const VERSAO="7.1.1",KEY="tpfsi-v1",META="tpfsi-meta",MAXS=30,PREVIA=!!window.tpfsiPrevia,$=s=>document.querySelector(s);
 const ST={P:"Presente",A:"Ausente",J:"Justificado",F:"Férias"},S1={P:"presente",A:"ausente",J:"justificado",F:"em férias",x:"sem marcação"},SN={P:"presentes",A:"ausentes",J:"justificados",F:"em férias",x:"sem marcação"},qt=(c,k)=>c[k]+" "+(c[k]==1?S1:SN)[k],PL={P:"presentes",A:"ausentes",J:"justif.",F:"férias"};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),br=s=>s.split("-").reverse().join("/");
@@ -122,8 +122,8 @@ c.onkeydown=e=>{const v={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowD
 
 // Lê "nome, área" por linha. Só o primeiro separador conta: "Ana, Alumar - HS" fica com a área "Alumar - HS".
 const lerLista=x=>x.split("\n").map(l=>{const m=l.match(/\s*[,;\t—–]\s*|\s+-\s+/);return m?{n:l.slice(0,m.index).trim(),a:l.slice(m.index+m[0].length).trim()}:{n:l.trim(),a:""}}).filter(p=>p.n);
-/* Link de equipe: ...#equipe=<lista em base64url>. O trecho depois do # não é enviado ao servidor. */
-function linkEquipe(){const m=location.hash.match(/^#equipe=([\w-]+)$/);if(!m)return;history.replaceState(null,"",location.pathname);let l;try{l=lerLista(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))).slice(0,200)}catch(e){return toast("O link da equipe está incompleto")}
+/* Arquivo de equipe: {"equipe":"nome, área\n..."}. Atualiza pelo nome, sem mexer em fotos nem no histórico. */
+function juntaEquipe(txt){const l=lerLista(txt).slice(0,200);if(!l.length)return toast("O arquivo não tem nomes");
 const acha=p=>db.team.find(t=>norm(t.n)==norm(p.n)),nv=l.filter(p=>!acha(p)),mu=l.filter(p=>{const t=acha(p);return t&&p.a&&t.a!=p.a});if(!nv.length&&!mu.length)return toast("Essa equipe já está cadastrada");
 const fora=db.team.filter(t=>!l.some(p=>norm(p.n)==norm(t.n)));
 dialogo("Cadastrar equipe",`<p>${nv.length} ${nv.length==1?"pessoa nova":"pessoas novas"}${mu.length?` e ${mu.length} com área atualizada`:""}.${fora.length?` Continuam na lista: ${esc(fora.map(t=>t.n).join(", "))}.`:""}</p><div class="ls">${l.map(p=>`<div><b>${esc(p.n)}</b><br><small class="n">${esc(p.a)}</small></div>`).join("")}</div>`,[["Cadastrar",()=>{const volta=desfaz(),usa=new Set(),ord=l.map(p=>{let t=db.team.find(t=>norm(t.n)==norm(p.n)&&!usa.has(t.id));if(t)t.a=p.a||t.a;else t={id:uid(),n:p.n,a:p.a,f:""};usa.add(t.id);return t});db.team=[...ord,...db.team.filter(t=>!usa.has(t.id))];save();ir("eq");toast("Equipe cadastrada",volta)},"pri"],["Cancelar"]])}
@@ -184,13 +184,13 @@ if(t.id=="data"){if(t.value){db.ficha.data=t.value;save()}else t.value=db.ficha.
 if(t.id=="hora"){db.ficha.hora=t.value;save()}
 if(t.id=="per"){per=t.value;render()}
 if(t.id=="foto"&&t.files[0]){try{await ajustar(await reduz(t.files[0]))}catch(x){toast("Não foi possível ler essa imagem")}t.value=""}
-if(t.id=="file"&&t.files[0]){try{const j=JSON.parse((await t.files[0].text()).replace(/^\ufeff/,""));if(!valido(j))throw 0;previa(j,"Importar backup")}catch(x){toast("Este arquivo não é um backup deste app")}t.value=""}});
+if(t.id=="file"&&t.files[0]){try{const j=JSON.parse((await t.files[0].text()).replace(/^\ufeff/,""));if(typeof j?.equipe=="string")juntaEquipe(j.equipe);else{if(!valido(j))throw 0;previa(j,"Importar backup")}}catch(x){toast("Este arquivo não é um backup deste app")}t.value=""}});
 document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.id=="vn"||e.target.id=="va")){e.preventDefault();ACT.addv()}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(tdb)grava()}else if(db.ficha&&!db.ficha.ed&&!tocada(db.ficha)&&db.ficha.data<iso(new Date())){db.ficha.data=iso(new Date());save();if(tab=="reu")render()}});
 window.addEventListener("storage",e=>{if(e.key==KEY&&e.newValue)try{const j=JSON.parse(e.newValue);if(valido(j)){clearTimeout(tdb);tdb=0;db=arruma(j);render()}}catch(x){}});
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalar=e;if(tab=="bkp"||!db.team.length)render()});
 window.addEventListener("appinstalled",()=>{instalar=null;toast("App instalado")});
 async function inicia(){const le=s=>{try{const j=JSON.parse(s);return valido(j)?j:null}catch(e){return null}};let a=null,b=null;try{a=le(localStorage.getItem(KEY))}catch(e){}try{b=le(await tx("kv","readonly",o=>o.get("db")))}catch(e){}
-const m=a&&b?((a.ts||0)>=(b.ts||0)?a:b):a||b||window.tpfsiPrevia;if(m)db=arruma(copia(m));if(db.ficha&&!db.ficha.ed&&!tocada(db.ficha))db.ficha.data=iso(new Date());render();linkEquipe();window.addEventListener("hashchange",linkEquipe);navigator.storage?.persist?.().catch(()=>{});
+const m=a&&b?((a.ts||0)>=(b.ts||0)?a:b):a||b||window.tpfsiPrevia;if(m)db=arruma(copia(m));if(db.ficha&&!db.ficha.ed&&!tocada(db.ficha))db.ficha.data=iso(new Date());render();navigator.storage?.persist?.().catch(()=>{});
 if("serviceWorker"in navigator&&!PREVIA)try{const g=await navigator.serviceWorker.register("sw.js"),tinha=!!navigator.serviceWorker.controller,av=w=>toast("Nova versão disponível",()=>{navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});w.postMessage("troca")},"Atualizar");if(g.waiting&&tinha)av(g.waiting);g.addEventListener("updatefound",()=>{const w=g.installing;w.addEventListener("statechange",()=>{if(w.state=="installed"&&navigator.serviceWorker.controller)av(w)})})}catch(e){}}
 inicia();
