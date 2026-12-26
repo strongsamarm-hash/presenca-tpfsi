@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#12304c">
+<title>Lista de Presença TPFSI</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="app.css"></head><body>
+<header><img src="logo.png" alt="TPFSI Refinaria" width="48" height="48"><div><h1>Lista de Presença</h1><p>Reunião de FSI</p></div><button id="bbkp" data-tab="bkp">Backup</button></header>
+<nav id="tabs" aria-label="Seções"></nav>
+<main>
+<div id="aviso" hidden></div>
+<div id="view"></div>
+</main>
+<input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
+<input type="file" id="foto" accept="image/*" hidden>
+<dialog id="dlg"></dialog>
+<div id="msg" role="status"></div>
+<section id="rel"></section>
+<script src="app.js"></script></body></html>
